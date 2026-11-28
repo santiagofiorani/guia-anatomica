@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="es-ES">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Mapa anatómico quirúrgico</title>
+<meta name="description" content="Corredores de riesgo de vasos y nervios dibujados sobre la foto del paciente a partir de referencias anatómicas. Las fotos se procesan solo en el dispositivo.">
+<meta name="theme-color" content="#0f4c48">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="iconos/icono.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="iconos/apple-touch-icon.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Mapa anatómico">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;500;600;700&family=Dancing+Script:wght@600&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="css/estilos.css">
+</head>
+<body>
+<header>
+  <h1>Mapa anatómico sobre tu paciente</h1>
+  <p id="subtitulo"></p>
+  <label class="hidden"><span class="hidden">Región anatómica</span><select id="sel-mod" aria-label="Región anatómica"></select></label>
+  <div class="steps" id="steps"><span>1 Foto</span><span>2 Referencias</span><span>3 Escala</span><span>4 Mapa</span></div>
+</header>
+<p class="warn"><b>Estimación por referencias anatómicas.</b> La anatomía varía entre pacientes: usa el mapa para planificar y confirma las estructuras en la disección (o con Doppler cuando esté disponible).</p>
+
+<main>
+  <!-- PASO 1: guía de foto -->
+  <section id="s-foto" class="panel">
+    <h2>Cómo sacar la foto</h2>
+    <div class="guide" id="guia"></div>
+    <div class="row">
+      <button class="pri" id="b-live" type="button">Cámara en vivo con guía</button>
+      <label class="btn">Cámara del sistema<input type="file" accept="image/*" capture="environment" id="in-cam"></label>
+      <label class="btn">Elegir de la galería<input type="file" accept="image/*" id="in-gal"></label>
+    </div>
+    <p class="msg hidden" id="foto-msg" role="alert"></p>
+    <p class="mute">Las fotos se procesan solo en este teléfono: no se suben a ningún servidor.</p>
+  </section>
+
+  <!-- PASO 1b: control de encuadre -->
+  <section id="s-encuadre" class="panel hidden">
+    <h2>¿La foto sirve?</h2>
+    <p class="mute" id="encuadre-txt"></p>
+    <p class="incl hidden" id="encuadre-incl"></p>
+  </section>
+
+  <!-- PASO 2: referencias -->
+  <section id="s-refs" class="panel hidden">
+    <div class="cue"><b class="n" id="cue-n">1</b><div><b id="cue-t"></b><div class="mute" id="cue-d"></div></div></div>
+    <div class="chips" id="chips"></div>
+    <div class="row"><button id="b-skip" class="hidden" type="button">Saltar (no lo encuentro)</button></div>
+  </section>
+
+  <!-- PASO 3: escala -->
+  <section id="s-escala" class="panel hidden">
+    <h2>Escala con la cinta métrica</h2>
+    <p id="escala-txt"></p>
+    <label class="f" for="in-cm">Distancia medida (cm)</label>
+    <input type="text" id="in-cm" inputmode="decimal" autocomplete="off" pattern="[0-9]+([,.][0-9]+)?" placeholder="p. ej. 13,5">
+    <p class="mute" id="escala-msg">Sin escala el mapa se dibuja igual, pero no podrás medir en cm.</p>
+  </section>
+
+  <!-- ESCENARIO (compartido) -->
+  <div class="stage hidden" id="stage"><canvas id="cv"></canvas></div>
+
+  <div class="row hidden" id="nav">
+    <button id="b-back" type="button">Atrás</button>
+    <button id="b-undo" class="hidden" type="button">Deshacer punto</button>
+    <button id="b-next" class="pri" type="button">Continuar</button>
+  </div>
+
+  <!-- PASO 4: mapa -->
+  <section id="s-mapa" class="hidden">
+    <div class="panel">
+      <h2>Capas</h2>
+      <div class="toggles" id="toggles">
+        <label><input type="checkbox" data-l="sup" checked>Superficial</label>
+        <label><input type="checkbox" data-l="deep" checked>Profunda</label>
+        <label><input type="checkbox" data-l="appr">Abordajes y colgajos</label>
+        <label><input type="checkbox" data-l="refs" checked>Referencias</label>
+        <label><input type="checkbox" data-l="labels" checked>Números</label>
+      </div>
+      <div class="row">
+        <button id="b-measure" class="vio" type="button">Medir distancia</button>
+        <button id="b-export" type="button">Guardar imagen</button>
+        <button id="b-refs" type="button">Corregir referencias</button>
+      </div>
+      <div class="readout" id="readout"></div>
+    </div>
+    <div class="panel">
+      <h2>Estructuras</h2>
+      <p class="mute">Toca una estructura para resaltarla en la foto. Bordes continuos = superficial; discontinuos = profunda (bajo fascia o músculo).</p>
+      <ul class="legend" id="legend"></ul>
+    </div>
+  </section>
+</main>
+
+<!-- CÁMARA EN VIVO -->
+<div class="cam hidden" id="cam" role="dialog" aria-modal="true" aria-label="Cámara en vivo">
+  <div class="cam-view">
+    <video id="cam-v" playsinline muted autoplay></video>
+    <canvas id="cam-o" aria-hidden="true"></canvas>
+    <div class="nivel" id="nivel" data-st="na" aria-hidden="true"><span class="burbuja" id="burbuja"></span></div>
+    <div class="nivel-txt" id="nivel-txt" aria-live="polite"></div>
+    <div class="cam-ayuda">Encaja el antebrazo en la silueta y centra la burbuja: móvil paralelo a la piel.</div>
+  </div>
+  <div class="cam-bar">
+    <button id="b-cam-off" type="button">Cancelar</button>
+    <button id="b-cap" class="cap" type="button">Capturar</button>
+  </div>
+</div>
+
+<div class="modal" id="modal" role="dialog" aria-modal="true" aria-label="Imagen exportada"><div>
+  <p><b>Imagen lista.</b> Mantén pulsada la imagen para guardarla o compartirla.</p>
+  <img id="modal-img" alt="Mapa anatómico exportado">
+  <div class="row">
+    <button id="b-share" class="pri hidden" type="button">Compartir</button>
+    <a id="b-download" class="btn" href="#" download>Descargar</a>
+    <button id="b-close" type="button">Cerrar</button>
+  </div>
+</div></div>
+
+<footer>
+  <details><summary>Fuentes y cómo se calcula</summary><div id="fuentes"></div></details>
+  <div class="firma">Santiago Fiorani</div>
+</footer>
+
+<!-- Módulos anatómicos: uno por región. Para añadir una, crea js/modulos/<region>.js, enlázalo aquí y en sw.js. -->
+<script src="js/modulos/antebrazo-medial.js"></script>
+<script src="js/motor.js"></script>
+<script src="js/camara.js"></script>
+<script>
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>

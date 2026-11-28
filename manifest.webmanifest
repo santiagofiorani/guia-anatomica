@@ -1,0 +1,20 @@
+{
+  "name": "Mapa anatómico quirúrgico",
+  "short_name": "Mapa anatómico",
+  "description": "Corredores de riesgo de vasos y nervios sobre la foto del paciente, a partir de referencias anatómicas. Las fotos se procesan solo en el dispositivo.",
+  "lang": "es-ES",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#0f4c48",
+  "theme_color": "#0f4c48",
+  "categories": ["medical", "education"],
+  "icons": [
+    { "src": "iconos/icono-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "iconos/icono-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "iconos/icono-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "iconos/icono.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}
