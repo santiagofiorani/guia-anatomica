@@ -2,7 +2,7 @@
    Solo almacena los archivos de la propia app y las tipografías; las fotos nunca pasan por aquí
    (se procesan en memoria en el dispositivo).
    IMPORTANTE: al cambiar cualquier archivo de la lista, sube VERSION para que los móviles descarguen la nueva. */
-const VERSION = 'v1';
+const VERSION = 'v2';
 const CACHE = 'mapa-anatomico-' + VERSION;
 const FUENTES = 'mapa-anatomico-fuentes';
 const ARCHIVOS = [
@@ -12,6 +12,7 @@ const ARCHIVOS = [
   'js/motor.js',
   'js/camara.js',
   'js/modulos/antebrazo-medial.js',
+  'js/modulos/abdomen-ventral.js',
   'manifest.webmanifest',
   'iconos/icono.svg',
   'iconos/icono-192.png',

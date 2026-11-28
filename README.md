@@ -12,6 +12,7 @@ css/estilos.css                Estilos
 js/motor.js                    Motor: geometría, dibujo, pasos, medición, exportación (sin anatomía)
 js/camara.js                   Cámara en vivo (getUserMedia) + nivel de burbuja (DeviceOrientation)
 js/modulos/antebrazo-medial.js Módulo 1: referencias, estructuras, textos y silueta guía
+js/modulos/abdomen-ventral.js  Módulo 2: abdomen ventral (línea media + línea mamaria)
 manifest.webmanifest, sw.js    PWA (instalación y uso sin conexión)
 iconos/                        Iconos de la app
 ```

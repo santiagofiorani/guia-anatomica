@@ -106,7 +106,7 @@
     <canvas id="cam-o" aria-hidden="true"></canvas>
     <div class="nivel" id="nivel" data-st="na" aria-hidden="true"><span class="burbuja" id="burbuja"></span></div>
     <div class="nivel-txt" id="nivel-txt" aria-live="polite"></div>
-    <div class="cam-ayuda">Encaja el antebrazo en la silueta y centra la burbuja: móvil paralelo a la piel.</div>
+    <div class="cam-ayuda">Encaja la región en la silueta y centra la burbuja: móvil paralelo a la piel.</div>
   </div>
   <div class="cam-bar">
     <button id="b-cam-off" type="button">Cancelar</button>
@@ -131,6 +131,7 @@
 
 <!-- Módulos anatómicos: uno por región. Para añadir una, crea js/modulos/<region>.js, enlázalo aquí y en sw.js. -->
 <script src="js/modulos/antebrazo-medial.js"></script>
+<script src="js/modulos/abdomen-ventral.js"></script>
 <script src="js/motor.js"></script>
 <script src="js/camara.js"></script>
 <script>

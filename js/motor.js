@@ -83,11 +83,18 @@ function frame() {
   if (O) { const q = proj(O); const sv = n.x * (O.x - A.x) + n.y * (O.y - A.y); F.opc = { u: q.u, w: 1 - sv / F.c(q.u) }; F.opcEst = false; }
   else { F.opc = M.opcional0 || { u: 0, w: .5 }; F.opcEst = !!M.opcional; }
   F.bad = vs.some(q => q.v <= 0);
+  /* Punto de control (p. ej. ombligo): debería quedar sobre el eje; si se aleja más de un 25 % del ancho, se avisa */
+  const C = M.control && pts[M.control];
+  if (C) { const q = proj(C); F.controlMal = Math.abs(q.v) > .25 * F.c(q.u); }
   return F;
 }
 function P(F, q) {
   let u, w;
   if (q.e) { u = F.opc.u + q.e[0]; w = F.opc.w + q.e[1]; }
+  else if (q.cv !== undefined) { /* relativo a un punto de la curva marcada (0 = el más próximo al inicio del eje); t = fracción hacia el siguiente, du = desplazamiento en u */
+    const a = F.vs[q.cv], b = F.vs[Math.min(q.cv + 1, F.vs.length - 1)];
+    u = a.u + (q.t || 0) * (b.u - a.u) + (q.du || 0); w = q.w || 0;
+  }
   else { u = q.u; w = (q.vw !== undefined) ? q.vw : q.w; }
   const v = F.c(u) * (1 - w);
   return { x: F.A.x + u * F.L * F.ux.x + v * F.n.x, y: F.A.y + u * F.L * F.ux.y + v * F.n.y };
@@ -118,17 +125,20 @@ function tagAt(c, p, num, col, r) {
   c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(num, p.x, p.y + r * .05); c.restore();
 }
 const usesOpc = s => !!(s.p && s.p.some(q => q.e));
+/* Estructuras que solo existen si se marcó la referencia opcional (p. ej. ramas prepuciales en machos) */
+const visible = (s, F) => lay[s.L] && !(s.requiereOpcional && (!F || F.opcEst));
 function structPts(F, s) { return s.vein ? veinPts(F, 0) : s.veinOff ? veinPts(F, s.veinOff) : s.p.map(q => P(F, q)); }
 function drawOverlay(c, F, k) {
   const bw = F.mid, dimAll = hi !== null, S = MOD.estructuras;
-  const U = []; for (let u = -.08; u <= 1.061; u += .04) U.push(u);
+  const R = Object.assign({ u0: -.08, u1: 1.061, w0: -.2, w1: 1.1 }, MOD.marco.recorte); /* zona donde se dibuja */
+  const U = []; for (let u = R.u0; u <= R.u1; u += .04) U.push(u);
   c.save(); c.beginPath();
-  U.forEach((u, i) => { const p = P(F, { u, w: -.2 }); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); });
-  U.slice().reverse().forEach(u => { const p = P(F, { u, w: 1.1 }); c.lineTo(p.x, p.y); });
+  U.forEach((u, i) => { const p = P(F, { u, w: R.w0 }); i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y); });
+  U.slice().reverse().forEach(u => { const p = P(F, { u, w: R.w1 }); c.lineTo(p.x, p.y); });
   c.closePath(); c.clip();
   for (const s of S) {
-    if (!lay[s.L]) continue;
-    const col = COL[s.k], dim = dimAll && hi !== s.id, deep = s.L === 'deep', wide = (F.opcEst && usesOpc(s)) ? 1.6 : 1;
+    if (!visible(s, F)) continue;
+    const col = COL[s.k], dim = dimAll && hi !== s.id, deep = s.L === 'deep', wide = ((F.opcEst && usesOpc(s)) ? 1.6 : 1) * (s.ancho || 1);
     if (s.poly) {
       const ps = s.poly.map(q => P(F, q)); c.save(); c.beginPath(); ps.forEach((p, i) => i ? c.lineTo(p.x, p.y) : c.moveTo(p.x, p.y)); c.closePath();
       c.globalAlpha = dim ? .08 : .22; c.fillStyle = col; c.fill(); c.globalAlpha = dim ? .2 : .9; c.setLineDash([8 * k, 6 * k]); c.lineWidth = 2 * k; c.strokeStyle = col; c.stroke(); c.restore();
@@ -141,7 +151,7 @@ function drawOverlay(c, F, k) {
   }
   c.restore();
   if (lay.labels) for (const s of S) {
-    if (!lay[s.L] || (hi !== null && hi !== s.id)) continue;
+    if (!visible(s, F) || (hi !== null && hi !== s.id)) continue;
     let p; if (s.poly) p = P(F, s.labAt); else if (s.pt) p = P(F, s.pt); else { const ps = structPts(F, s); p = s.vein || s.veinOff ? ps[s.vein ? 3 : 7] : ps[Math.min(s.lab, ps.length - 1)]; }
     tagAt(c, p, s.n, COL[s.k], Math.max(9 * k, bw * .05));
   }
@@ -151,7 +161,7 @@ function drawRefs(c, k, plain) {
   MOD.referencias.forEach((m, i) => {
     const p = pts[m.id]; if (!p) return;
     if (plain) { c.save(); c.beginPath(); c.arc(p.x, p.y, 5 * k, 0, 7); c.lineWidth = 2.5 * k; c.strokeStyle = '#fff'; c.stroke(); c.beginPath(); c.arc(p.x, p.y, 2.5 * k, 0, 7); c.fillStyle = '#6d2ed1'; c.fill(); c.restore(); return; }
-    const r = 9 * k; c.save(); c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fillStyle = M.curva.includes(m.id) ? '#2f6fe4' : '#6d2ed1'; c.fill(); c.lineWidth = 2.5 * k; c.strokeStyle = '#fff'; c.stroke();
+    const r = 9 * k; c.save(); c.beginPath(); c.arc(p.x, p.y, r, 0, 7); c.fillStyle = M.curva.includes(m.id) ? (MOD.colorCurva || '#2f6fe4') : '#6d2ed1'; c.fill(); c.lineWidth = 2.5 * k; c.strokeStyle = '#fff'; c.stroke();
     c.fillStyle = '#fff'; c.font = '700 ' + Math.round(11 * k) + 'px IBM Plex Sans,sans-serif'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText(i + 1, p.x, p.y + .5 * k); c.restore();
   });
   c.save(); c.setLineDash([6 * k, 6 * k]); c.lineWidth = 1.5 * k;
@@ -249,8 +259,9 @@ function updMeasure() {
   const k = pxPerCm(), F = frame(), T = MOD.textos; let t = '';
   if (F) {
     t = T.escala + ': <b>' + (cm ? num(cm) + ' cm' : 'sin escala') + '</b>';
-    if (F.opcEst) t += '<br><span style="color:var(--warn)">' + T.opcEstimado + '</span>';
+    if (F.opcEst && T.opcEstimado) t += '<br><span style="color:var(--warn)">' + T.opcEstimado + '</span>';
     if (F.bad) t += '<br><span style="color:var(--warn)">' + T.curvaMal + '</span>';
+    if (F.controlMal && T.controlMal) t += '<br><span style="color:var(--warn)">' + T.controlMal + '</span>';
   }
   if (measuring) t += '<br>' + (meas.length < 2 ? 'Toca dos puntos en la foto para medir.' : ('Distancia medida: <b>' + (k ? num(Math.hypot(meas[0].x - meas[1].x, meas[0].y - meas[1].y) / k) + ' cm' : 'necesitas la escala (paso 3)') + '</b>'));
   $('readout').innerHTML = t;
@@ -304,12 +315,12 @@ $('b-refs').onclick = () => go('refs');
 
 /* ---------- Exportar (sin servidor: imagen para mantener pulsada, compartir o descargar) ---------- */
 function exportCanvas() {
-  const F = frame(), k = Math.max(1, W / 900), items = MOD.estructuras.filter(s => lay[s.L]), lh = 26 * k, pad = 16 * k, leg = pad * 2 + lh * (items.length + 2), T = MOD.textos;
+  const F = frame(), k = Math.max(1, W / 900), items = MOD.estructuras.filter(s => visible(s, F)), lh = 26 * k, pad = 16 * k, leg = pad * 2 + lh * (items.length + 2), T = MOD.textos;
   const c = document.createElement('canvas'); c.width = W; c.height = H + leg; const x = c.getContext('2d');
   x.drawImage(photo, 0, 0); const sv = hi; hi = null; if (F) drawOverlay(x, F, k); if (lay.refs) drawRefs(x, k, true); hi = sv;
   x.fillStyle = '#0f4c48'; x.fillRect(0, H, W, leg); x.fillStyle = '#fff'; x.textBaseline = 'middle';
   x.font = '700 ' + Math.round(16 * k) + 'px IBM Plex Sans,sans-serif';
-  x.fillText(MOD.titulo + (cm ? ' · ' + T.exportEscala + ' ' + num(cm) + ' cm' : '') + (F && F.opcEst ? ' · ' + T.opcEstimadoCorto : ''), pad, H + pad + lh / 2);
+  x.fillText(MOD.titulo + (cm ? ' · ' + T.exportEscala + ' ' + num(cm) + ' cm' : '') + (F && F.opcEst && T.opcEstimadoCorto ? ' · ' + T.opcEstimadoCorto : ''), pad, H + pad + lh / 2);
   x.font = Math.round(14 * k) + 'px IBM Plex Sans,sans-serif';
   items.forEach((s, i) => { const y = H + pad + lh * (i + 1.5); tagAt(x, { x: pad + 10 * k, y }, s.n, COL[s.k], 10 * k); x.fillStyle = '#fff'; x.fillText(s.name, pad + 28 * k, y); });
   x.fillStyle = '#cfe6e2'; x.font = 'italic ' + Math.round(13 * k) + 'px IBM Plex Sans,sans-serif';
